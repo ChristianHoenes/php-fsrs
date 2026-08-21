@@ -168,3 +168,25 @@ gehört sie nicht hierher.
   Anwendung, die diese Bibliothek einsetzt.
 - Öffentliche API ab v1.0.0 stabil halten. Breaking Changes brauchen einen
   Major-Bump.
+
+## Versionierung
+
+Semantic Versioning, verbindlich ab `v1.0.0`. Bis dahin (`0.x.y`):
+
+- **PATCH** (`0.1.x`): Bugfixes, interne Refactorings, Doku, zusätzliche
+  Tests – alles ohne Änderung der öffentlichen API-Signaturen.
+- **MINOR** (`0.x.0`): Neue Features, zusätzliche öffentliche Methoden/Klassen
+  und – weil die API vor `v1.0.0` explizit nicht stabil ist – auch Breaking
+  Changes. Trotzdem im `CHANGELOG.md` klar als „Changed"/„Removed" markieren,
+  nicht stillschweigend unter „Added" verstecken.
+- Startpunkt ist `0.1.0`, kein separates `0.0.x`-Schema.
+
+Ab `v1.0.0` gilt striktes SemVer: **MAJOR** nur für Breaking Changes,
+**MINOR** für rückwärtskompatible neue Features, **PATCH** für Bugfixes. Der
+`v1.0.0`-Tag ist ein bewusster Schritt, kein automatischer – erst setzen,
+wenn die öffentliche API (`Scheduler`, `Card`, `Parameters`, `Rating`,
+`State`, `ReviewLog`, `ReviewResult`) stabil genug ist, dass Breaking Changes
+danach seltene Ausnahmen bleiben sollen.
+
+Jeder Tag bekommt vorher einen `CHANGELOG.md`-Eintrag mit Datum;
+`[Unreleased]` bleibt der Sammelpunkt für alles, was noch nicht getaggt ist.
