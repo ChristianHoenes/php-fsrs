@@ -6,6 +6,7 @@ namespace PhpFsrs\Tests\Unit;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use InvalidArgumentException;
 use PhpFsrs\Card;
 use PhpFsrs\Rating;
 use PhpFsrs\Scheduler;
@@ -41,5 +42,41 @@ final class CardTest extends TestCase
         self::assertSame(0, $card->step);
         self::assertNull($card->stability);
         self::assertNull($card->difficulty);
+    }
+
+    public function testRejectsNonPositiveStability(): void
+    {
+        $now = new DateTimeImmutable('2024-01-01T00:00:00', new DateTimeZone('UTC'));
+
+        $this->expectException(InvalidArgumentException::class);
+
+        new Card(State::Review, null, 0.0, 5.0, $now, $now);
+    }
+
+    public function testRejectsNanStability(): void
+    {
+        $now = new DateTimeImmutable('2024-01-01T00:00:00', new DateTimeZone('UTC'));
+
+        $this->expectException(InvalidArgumentException::class);
+
+        new Card(State::Review, null, NAN, 5.0, $now, $now);
+    }
+
+    public function testRejectsDifficultyOutsideOfOneToTen(): void
+    {
+        $now = new DateTimeImmutable('2024-01-01T00:00:00', new DateTimeZone('UTC'));
+
+        $this->expectException(InvalidArgumentException::class);
+
+        new Card(State::Review, null, 5.0, 10.5, $now, $now);
+    }
+
+    public function testRejectsNegativeStep(): void
+    {
+        $now = new DateTimeImmutable('2024-01-01T00:00:00', new DateTimeZone('UTC'));
+
+        $this->expectException(InvalidArgumentException::class);
+
+        new Card(State::Learning, -1, null, null, $now, null);
     }
 }

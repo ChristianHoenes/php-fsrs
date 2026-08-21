@@ -27,6 +27,24 @@ final class SchedulerTest extends TestCase
         $scheduler->review($card, Rating::Good, $berlin);
     }
 
+    /**
+     * A DateTimeImmutable built from a Unix timestamp, or via
+     * DateTime::createFromFormat('U', ...), carries a fixed "+00:00" offset
+     * timezone rather than the named "UTC" zone, even though it represents
+     * the same instant. The library must accept it rather than reject it
+     * on a string-name mismatch.
+     */
+    public function testAcceptsFixedZeroOffsetTimezoneAsUtc(): void
+    {
+        $scheduler = new Scheduler();
+        $card = Card::new();
+        $fixedOffset = new DateTimeImmutable('@' . time());
+
+        $result = $scheduler->review($card, Rating::Good, $fixedOffset);
+
+        self::assertSame(State::Learning, $result->card->state);
+    }
+
     public function testRetrievabilityOfAnUnreviewedCardIsZero(): void
     {
         $scheduler = new Scheduler();

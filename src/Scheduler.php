@@ -27,10 +27,6 @@ use LogicException;
  */
 final class Scheduler
 {
-    private const STABILITY_MIN = 0.001;
-    private const MIN_DIFFICULTY = 1.0;
-    private const MAX_DIFFICULTY = 10.0;
-
     /**
      * Fuzz factor bands, keyed by the interval range (in days) they apply to.
      * Source: py-fsrs FUZZ_RANGES (fsrs/scheduler.py).
@@ -259,11 +255,11 @@ final class Scheduler
     private function hardStepInterval(array $steps, int $step): int
     {
         if ($step === 0 && count($steps) === 1) {
-            return (int) round($steps[0] * 1.5);
+            return $this->roundHalfEven($steps[0] * 1.5);
         }
 
         if ($step === 0 && count($steps) >= 2) {
-            return (int) round(($steps[0] + $steps[1]) / 2.0);
+            return $this->roundHalfEven(($steps[0] + $steps[1]) / 2.0);
         }
 
         return $steps[$step];
@@ -271,12 +267,12 @@ final class Scheduler
 
     private function clampDifficulty(float $difficulty): float
     {
-        return min(max($difficulty, self::MIN_DIFFICULTY), self::MAX_DIFFICULTY);
+        return min(max($difficulty, Parameters::MIN_DIFFICULTY), Parameters::MAX_DIFFICULTY);
     }
 
     private function clampStability(float $stability): float
     {
-        return max($stability, self::STABILITY_MIN);
+        return max($stability, Parameters::STABILITY_MIN);
     }
 
     private function initialStability(Rating $rating): float
@@ -295,7 +291,7 @@ final class Scheduler
     {
         $retentionTerm = ($this->desiredRetention ** (1 / $this->parameters->decay)) - 1;
         $days = ($stability / $this->parameters->factor) * $retentionTerm;
-        $days = (int) round($days);
+        $days = $this->roundHalfEven($days);
         $days = max($days, 1);
         $days = min($days, $this->maximumInterval);
 
@@ -385,13 +381,28 @@ final class Scheduler
             $delta += $range['factor'] * max(min((float) $intervalDays, $range['end']) - $range['start'], 0.0);
         }
 
-        $minInterval = max(2, (int) round($intervalDays - $delta));
-        $maxInterval = min((int) round($intervalDays + $delta), $this->maximumInterval);
+        $minInterval = max(2, $this->roundHalfEven($intervalDays - $delta));
+        $maxInterval = min($this->roundHalfEven($intervalDays + $delta), $this->maximumInterval);
         $minInterval = min($minInterval, $maxInterval);
 
-        $fuzzed = (int) round((mt_rand() / mt_getrandmax()) * ($maxInterval - $minInterval + 1) + $minInterval);
+        // mt_getrandmax() + 1 keeps the draw in [0, 1), matching the range of
+        // Python's random.random() used by py-fsrs's reference _get_fuzzed_interval
+        // (mt_rand() / mt_getrandmax() would let the draw reach exactly 1.0).
+        $draw = (mt_rand() / (mt_getrandmax() + 1)) * ($maxInterval - $minInterval + 1) + $minInterval;
+        $fuzzed = $this->roundHalfEven($draw);
 
         return min($fuzzed, $this->maximumInterval);
+    }
+
+    /**
+     * Rounds like Python's built-in round(): half-to-even, not PHP's
+     * default half-away-from-zero. py-fsrs's formulas were fitted and
+     * tested against Python's rounding, so matching it here avoids an
+     * off-by-one day on the (rare, but reachable) exact N.5 boundary.
+     */
+    private function roundHalfEven(float $value): int
+    {
+        return (int) round($value, 0, PHP_ROUND_HALF_EVEN);
     }
 
     private function daysBetween(DateTimeImmutable $from, DateTimeImmutable $to): int
@@ -406,7 +417,14 @@ final class Scheduler
 
     private function assertUtc(DateTimeImmutable $dt): void
     {
-        if ($dt->getTimezone()->getName() !== 'UTC') {
+        // Compare the actual UTC offset, not the timezone name: a
+        // DateTimeImmutable built from a Unix timestamp (e.g. `new
+        // DateTimeImmutable('@' . $timestamp)`) or via
+        // DateTime::createFromFormat('U', ...) carries a numeric "+00:00"
+        // offset timezone rather than the named "UTC" zone, even though it
+        // represents the same instant. Name-string comparison would wrongly
+        // reject those, so check the offset instead.
+        if ($dt->getOffset() !== 0) {
             throw new InvalidArgumentException('DateTimeImmutable must be in UTC.');
         }
     }

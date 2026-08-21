@@ -30,7 +30,16 @@ final class Parameters
         1.8729, 0.5425, 0.0912, 0.0658, 0.1542,
     ];
 
-    private const STABILITY_MIN = 0.001;
+    /**
+     * Floor and range applied to stability and difficulty everywhere they're
+     * used — in this class, in Scheduler's clamping, and in Card's
+     * constructor validation. A single source of truth so those three
+     * places can never drift apart.
+     */
+    public const STABILITY_MIN = 0.001;
+    public const MIN_DIFFICULTY = 1.0;
+    public const MAX_DIFFICULTY = 10.0;
+
     private const INITIAL_STABILITY_MAX = 100.0;
 
     private const LOWER_BOUNDS = [
